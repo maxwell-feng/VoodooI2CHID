@@ -8,10 +8,33 @@
 
 #include "VoodooI2CPrecisionTouchpadHIDEventDriver.hpp"
 #include <IOKit/hidsystem/IOHIDSystem.h>
+#include <IOKit/hidsystem/IOHIKeyboard.h>
 #include <IOKit/hidsystem/ev_keymap.h>
 
 #define super VoodooI2CMultitouchHIDEventDriver
 OSDefineMetaClassAndStructors(VoodooI2CPrecisionTouchpadHIDEventDriver, VoodooI2CMultitouchHIDEventDriver);
+
+// Gain access to IOHIKeyboard::dispatchKeyboardEvent (protected in the base
+// class) so we can reuse BrightnessKeys' already-initialised virtual keyboard
+// and its keymap ({0x71 -> NX_KEYTYPE_BRIGHTNESS_UP, 0x6b -> ...DOWN}).
+class VoodooI2CKeyboardAccess : public IOHIKeyboard {
+public:
+    using IOHIKeyboard::dispatchKeyboardEvent;
+};
+
+static VoodooI2CKeyboardAccess *getBrightnessKeyboard() {
+    static VoodooI2CKeyboardAccess *cached = nullptr;
+    if (cached)
+        return cached;
+    IOService *service = IOService::waitForService(IOService::serviceMatching("BrightnessKeys"));
+    if (!service)
+        return nullptr;
+    IOHIKeyboard *keyboard = OSDynamicCast(IOHIKeyboard, service);
+    if (!keyboard)
+        return nullptr;
+    cached = static_cast<VoodooI2CKeyboardAccess *>(keyboard);
+    return cached;
+}
 
 void VoodooI2CPrecisionTouchpadHIDEventDriver::enterPrecisionTouchpadMode() {
     UInt8 inputMode[] = { INPUT_MODE_TOUCHPAD };
@@ -102,24 +125,28 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDesc
     if (!bits)
         return;
 
-    IOHIDSystem *hidSystem = IOHIDSystem::instance();
-    if (!hidSystem)
-        return;
-
     AbsoluteTime now;
     clock_get_uptime(&now);
 
+    VoodooI2CKeyboardAccess *brightnessKeyboard = getBrightnessKeyboard();
+    if (!brightnessKeyboard) {
+        setProperty("Hi10MaxDbgNoKeyboard", (unsigned long long)1, 32);
+        return;
+    }
+
     if (bits & 0x04) {
         setProperty("Hi10MaxDbgInjectDir", (unsigned long long)2, 32);
-        hidSystem->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_KEYTYPE_BRIGHTNESS_UP, 0, 0, false, now);
-        hidSystem->keyboardSpecialEvent(NX_KEYUP, 0, NX_KEYTYPE_BRIGHTNESS_UP, 0, 0, false, now);
-        IOLog("%s::%s consumer brightness up\n", getName(), name);
+        brightnessKeyboard->dispatchKeyboardEvent(0x71, true, now);
+        clock_get_uptime(&now);
+        brightnessKeyboard->dispatchKeyboardEvent(0x71, false, now);
+        IOLog("%s::%s consumer brightness up dispatched\n", getName(), name);
     }
     if (bits & 0x08) {
         setProperty("Hi10MaxDbgInjectDir", (unsigned long long)3, 32);
-        hidSystem->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_KEYTYPE_BRIGHTNESS_DOWN, 0, 0, false, now);
-        hidSystem->keyboardSpecialEvent(NX_KEYUP, 0, NX_KEYTYPE_BRIGHTNESS_DOWN, 0, 0, false, now);
-        IOLog("%s::%s consumer brightness down\n", getName(), name);
+        brightnessKeyboard->dispatchKeyboardEvent(0x6b, true, now);
+        clock_get_uptime(&now);
+        brightnessKeyboard->dispatchKeyboardEvent(0x6b, false, now);
+        IOLog("%s::%s consumer brightness down dispatched\n", getName(), name);
     }
 }
 

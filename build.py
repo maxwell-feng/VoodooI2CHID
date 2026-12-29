@@ -41,7 +41,7 @@ def main():
         "-DKERNEL", "-DKERNEL_PRIVATE", "-DDRIVER_PRIVATE",
         "-D__APPLE__", "-D__MACH__", "-DAPPLE", "-DNeXT",
         "-DAPPLE_KEXT_ASSERTIONS=1", "-fno-common",
-        "-mmacosx-version-min=10.6",
+        "-mmacosx-version-min=10.11",
         "-I" + str(SDK / "Headers"),
         "-I" + str(HERE),
         "-I" + str(HERE / "VoodooI2CHID"),
@@ -85,7 +85,7 @@ def main():
     exe = bundle / "MacOS/VoodooI2CHID"
     run([
         "xcrun", "ld", "-arch", "x86_64", "-kext", "-undefined", "dynamic_lookup",
-        "-no_fixup_chains", "-macos_version_min", "10.6", "-o", exe,
+        "-no_fixup_chains", "-macos_version_min", "10.11", "-o", exe,
         *objs, SDK / "Library/x86_64/libkmod.a",
     ])
     run(["xcrun", "dsymutil", exe, "-o", OUT / "VoodooI2CHID.kext.dSYM"])

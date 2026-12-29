@@ -75,7 +75,7 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDesc
     if (!map)
         return;
 
-    const UInt8 *bytes = static_cast<const UInt8 *>(map->getVirtualAddress());
+    const UInt8 *bytes = reinterpret_cast<const UInt8 *>(map->getVirtualAddress());
     IOByteCount length = report->getLength();
     UInt8 bits = 0;
     if (bytes && length >= 2) {

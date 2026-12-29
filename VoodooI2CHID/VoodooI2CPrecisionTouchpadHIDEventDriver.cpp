@@ -52,6 +52,9 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleInterruptReport(AbsoluteTim
     if (!ready)
         return;
 
+    if (report_id == 0x03)
+        IOLog("%s::%s consumer report entry type=%u id=%u ready=1\n", getName(), name, report_type, report_id);
+
     // Hi10 Max (HAILUCK 258a:0020) keyboard/touchpad combo reports its top-row
     // brightness keys in a Consumer Control collection (report ID 3):
     //   bit 2 (0x04) = Consumer usage 0x6F, Display Brightness Increment
@@ -70,6 +73,8 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleInterruptReport(AbsoluteTim
 void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDescriptor *report, UInt32 report_id) {
     if (!report || report_id != 0x03)
         return;
+
+    IOLog("%s::%s handleConsumerReport id=%u\n", getName(), name, report_id);
 
     IOMemoryMap *map = report->map();
     if (!map)

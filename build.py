@@ -18,7 +18,11 @@ VER = "1.0.0"
 
 def run(cmd):
     print("+", " ".join(str(x) for x in cmd), flush=True)
-    subprocess.run([str(x) for x in cmd], check=True)
+    try:
+        subprocess.run([str(x) for x in cmd], check=True)
+    except subprocess.CalledProcessError as e:
+        print(f"!!! command failed rc={e.returncode}: {' '.join(str(x) for x in cmd)}", flush=True)
+        raise SystemExit(e.returncode)
 
 
 def main():
@@ -44,6 +48,7 @@ def main():
         "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-deprecated-declarations",
         "-Wno-unused-variable", "-Wno-unused-function", "-Wno-sign-compare",
         "-Wno-missing-field-initializers", "-Wno-reorder-ctor",
+        "-w",
         "-fdebug-compilation-dir=.",
     ]
     c_flags = ["xcrun", "clang", "-std=c11"] + [

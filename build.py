@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-WS = HERE.parent
+WS = Path(os.environ.get("HID_WORKSPACE", os.environ.get("GITHUB_WORKSPACE", HERE.parent.parent)))
 SDK = Path(os.environ.get("MACKERNELSDK", WS / "MacKernelSDK"))
 OUT = HERE / "dist"
 IDENT = "com.alexandred.VoodooI2CHID"

@@ -16,7 +16,7 @@ jobs:
       - name: Checkout patched VoodooI2CHID
         uses: actions/checkout@v4
         with:
-          path: VoodooI2CHID
+          path: VoodooI2CHID/VoodooI2CHID
 
       - name: Fetch VoodooI2C
         uses: actions/checkout@v4
@@ -36,16 +36,16 @@ jobs:
           cp -R "VoodooI2C/Multitouch Support" "./Multitouch Support"
 
       - name: Build
-        run: python3 VoodooI2CHID/build.py
+        run: python3 VoodooI2CHID/VoodooI2CHID/build.py
 
       - name: Validate kext bundle
         run: |
-          sudo chown -R root:wheel VoodooI2CHID/dist/VoodooI2CHID.kext
-          xcrun kmutil libraries -p VoodooI2CHID/dist/VoodooI2CHID.kext --undef-symbols | tee /tmp/voodoo-libs.txt
+          sudo chown -R root:wheel VoodooI2CHID/VoodooI2CHID/dist/VoodooI2CHID.kext
+          xcrun kmutil libraries -p VoodooI2CHID/VoodooI2CHID/dist/VoodooI2CHID.kext --undef-symbols | tee /tmp/voodoo-libs.txt
           if grep -qi "not found" /tmp/voodoo-libs.txt; then echo "unresolved symbols"; exit 1; fi
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: VoodooI2CHID-Hi10Max
-          path: VoodooI2CHID/dist/VoodooI2CHID.kext
+          path: VoodooI2CHID/VoodooI2CHID/dist/VoodooI2CHID.kext

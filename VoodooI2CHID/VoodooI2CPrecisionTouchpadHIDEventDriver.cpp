@@ -109,11 +109,15 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDesc
 
     const UInt8 *bytes = reinterpret_cast<const UInt8 *>(map->getVirtualAddress());
     IOByteCount length = report->getLength();
-    UInt8 bits = 0;
+    UInt16 bits = 0;
     if (bytes && length >= 2) {
         // The report may include the Report ID byte or start directly with
         // the Consumer bitmap depending on how IOHIDFamily hands it over.
-        bits = (bytes[0] == 0x03) ? bytes[1] : bytes[0];
+        if (bytes[0] == 0x03) {
+            bits = bytes[1] | ((length >= 3) ? (bytes[2] << 8) : 0);
+        } else {
+            bits = bytes[0] | ((length >= 2) ? (bytes[1] << 8) : 0);
+        }
     }
     map->release();
 
@@ -147,6 +151,28 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDesc
         clock_get_uptime(&now);
         brightnessKeyboard->dispatchKeyboardEvent(0x6b, false, now);
         IOLog("%s::%s consumer brightness down dispatched\n", getName(), name);
+    }
+    // Other top-row Fn keys in the same Consumer bitmap (from the HID report
+    // descriptor / live capture):
+    //   bit 4  (0x0010) = 0xE2 Mute             -> F2
+    //   bit 6  (0x0040) = 0xE9 Volume Increment -> F4
+    //   bit 7  (0x0080) = 0xEA Volume Decrement -> F3
+    //   bit 15 (0x8000) = 0xCD Play/Pause       -> F5
+    if (bits & 0x0010) {
+        brightnessKeyboard->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_NOSPECIALKEY, NX_KEYTYPE_MUTE);
+        brightnessKeyboard->keyboardSpecialEvent(NX_KEYUP, 0, NX_NOSPECIALKEY, NX_KEYTYPE_MUTE);
+    }
+    if (bits & 0x0040) {
+        brightnessKeyboard->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_NOSPECIALKEY, NX_KEYTYPE_SOUND_UP);
+        brightnessKeyboard->keyboardSpecialEvent(NX_KEYUP, 0, NX_NOSPECIALKEY, NX_KEYTYPE_SOUND_UP);
+    }
+    if (bits & 0x0080) {
+        brightnessKeyboard->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_NOSPECIALKEY, NX_KEYTYPE_SOUND_DOWN);
+        brightnessKeyboard->keyboardSpecialEvent(NX_KEYUP, 0, NX_NOSPECIALKEY, NX_KEYTYPE_SOUND_DOWN);
+    }
+    if (bits & 0x8000) {
+        brightnessKeyboard->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_NOSPECIALKEY, NX_KEYTYPE_PLAY);
+        brightnessKeyboard->keyboardSpecialEvent(NX_KEYUP, 0, NX_NOSPECIALKEY, NX_KEYTYPE_PLAY);
     }
 }
 

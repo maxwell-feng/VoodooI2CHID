@@ -94,6 +94,8 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDesc
     }
     map->release();
 
+    setProperty("Hi10MaxDbgBits", (unsigned long long)bits, 32);
+
     if (bits == lastConsumerBits)
         return;
     lastConsumerBits = bits;
@@ -108,11 +110,13 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDesc
     clock_get_uptime(&now);
 
     if (bits & 0x04) {
+        setProperty("Hi10MaxDbgInjectDir", (unsigned long long)2, 32);
         hidSystem->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_KEYTYPE_BRIGHTNESS_UP, 0, 0, false, now);
         hidSystem->keyboardSpecialEvent(NX_KEYUP, 0, NX_KEYTYPE_BRIGHTNESS_UP, 0, 0, false, now);
         IOLog("%s::%s consumer brightness up\n", getName(), name);
     }
     if (bits & 0x08) {
+        setProperty("Hi10MaxDbgInjectDir", (unsigned long long)3, 32);
         hidSystem->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_KEYTYPE_BRIGHTNESS_DOWN, 0, 0, false, now);
         hidSystem->keyboardSpecialEvent(NX_KEYUP, 0, NX_KEYTYPE_BRIGHTNESS_DOWN, 0, 0, false, now);
         IOLog("%s::%s consumer brightness down\n", getName(), name);

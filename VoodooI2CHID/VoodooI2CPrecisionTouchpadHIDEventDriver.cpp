@@ -49,6 +49,9 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::enterPrecisionTouchpadMode() {
 }
 
 void VoodooI2CPrecisionTouchpadHIDEventDriver::handleInterruptReport(AbsoluteTime timestamp, IOMemoryDescriptor *report, IOHIDReportType report_type, UInt32 report_id) {
+    setProperty("Hi10MaxDbgReportId", (unsigned long long)report_id, 32);
+    setProperty("Hi10MaxDbgReady", (unsigned long long)(ready ? 1 : 0), 32);
+
     if (!ready)
         return;
 
@@ -74,6 +77,7 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDesc
     if (!report || report_id != 0x03)
         return;
 
+    setProperty("Hi10MaxDbgSaw3", (unsigned long long)1, 32);
     IOLog("%s::%s handleConsumerReport id=%u\n", getName(), name, report_id);
 
     IOMemoryMap *map = report->map();

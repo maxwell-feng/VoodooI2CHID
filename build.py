@@ -13,7 +13,7 @@ WS = Path(os.environ.get("HID_WORKSPACE", os.environ.get("GITHUB_WORKSPACE", HER
 SDK = Path(os.environ.get("MACKERNELSDK", WS / "MacKernelSDK"))
 OUT = HERE / "dist"
 IDENT = "com.alexandred.VoodooI2CHID"
-VER = "1.0.0"
+VER = "1.0.0d1"
 
 
 def run(cmd):
@@ -64,11 +64,9 @@ def main():
         "#include <mach/kmod.h>\n"
         "extern kern_return_t _start(kmod_info_t *, void *);\n"
         "extern kern_return_t _stop(kmod_info_t *, void *);\n"
-        "extern kern_return_t VoodooI2CHID_start(kmod_info_t *, void *);\n"
-        "extern kern_return_t VoodooI2CHID_stop(kmod_info_t *, void *);\n"
         f'__attribute__((visibility("default"))) KMOD_EXPLICIT_DECL({IDENT}, "{VER}", _start, _stop)\n'
-        "__private_extern__ kmod_start_func_t *_realmain = VoodooI2CHID_start;\n"
-        "__private_extern__ kmod_stop_func_t *_antimain = VoodooI2CHID_stop;\n"
+        "__private_extern__ kmod_start_func_t *_realmain = 0;\n"
+        "__private_extern__ kmod_stop_func_t *_antimain = 0;\n"
         "__private_extern__ int _kext_apple_cc = __APPLE_CC__;\n"
     )
 
@@ -103,9 +101,6 @@ def main():
             return [subst(x) for x in v]
         return v
     plist = subst(plist)
-    plist["CFBundleVersion"] = VER
-    plist["CFBundleShortVersionString"] = VER
-    plist["OSBundleCompatibleVersion"] = VER
     (bundle / "Info.plist").write_bytes(plistlib.dumps(plist))
 
     print("Build OK:", OUT)

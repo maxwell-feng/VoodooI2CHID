@@ -7,6 +7,8 @@
 //
 
 #include "VoodooI2CPrecisionTouchpadHIDEventDriver.hpp"
+#include <IOKit/hidsystem/IOHIDSystem.h>
+#include <IOKit/hidsystem/ev_keymap.h>
 
 #define super VoodooI2CMultitouchHIDEventDriver
 OSDefineMetaClassAndStructors(VoodooI2CPrecisionTouchpadHIDEventDriver, VoodooI2CMultitouchHIDEventDriver);
@@ -50,7 +52,62 @@ void VoodooI2CPrecisionTouchpadHIDEventDriver::handleInterruptReport(AbsoluteTim
     if (!ready)
         return;
 
+    // Hi10 Max (HAILUCK 258a:0020) keyboard/touchpad combo reports its top-row
+    // brightness keys in a Consumer Control collection (report ID 3):
+    //   bit 2 (0x04) = Consumer usage 0x6F, Display Brightness Increment
+    //   bit 3 (0x08) = Consumer usage 0x70, Display Brightness Decrement
+    // macOS does not turn those USB Consumer usages into NX brightness keys on
+    // this non-Apple keyboard. Translate them here to native special-key events
+    // so the system backlight driver (WhateverXe/AppleBacklight) handles them.
+    if (report_type == kIOHIDReportTypeInput && report_id == 0x03) {
+        handleConsumerReport(report, report_id);
+        return;
+    }
+
     super::handleInterruptReport(timestamp, report, report_type, report_id);
+}
+
+void VoodooI2CPrecisionTouchpadHIDEventDriver::handleConsumerReport(IOMemoryDescriptor *report, UInt32 report_id) {
+    if (!report || report_id != 0x03)
+        return;
+
+    IOMemoryMap *map = report->map();
+    if (!map)
+        return;
+
+    const UInt8 *bytes = static_cast<const UInt8 *>(map->getVirtualAddress());
+    IOByteCount length = report->getLength();
+    UInt8 bits = 0;
+    if (bytes && length >= 2) {
+        // The report may include the Report ID byte or start directly with
+        // the Consumer bitmap depending on how IOHIDFamily hands it over.
+        bits = (bytes[0] == 0x03) ? bytes[1] : bytes[0];
+    }
+    map->release();
+
+    if (bits == lastConsumerBits)
+        return;
+    lastConsumerBits = bits;
+    if (!bits)
+        return;
+
+    IOHIDSystem *hidSystem = IOHIDSystem::instance();
+    if (!hidSystem)
+        return;
+
+    AbsoluteTime now;
+    clock_get_uptime(&now);
+
+    if (bits & 0x04) {
+        hidSystem->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_KEYTYPE_BRIGHTNESS_UP, 0, 0, false, now);
+        hidSystem->keyboardSpecialEvent(NX_KEYUP, 0, NX_KEYTYPE_BRIGHTNESS_UP, 0, 0, false, now);
+        IOLog("%s::%s consumer brightness up\n", getName(), name);
+    }
+    if (bits & 0x08) {
+        hidSystem->keyboardSpecialEvent(NX_KEYDOWN, 0, NX_KEYTYPE_BRIGHTNESS_DOWN, 0, 0, false, now);
+        hidSystem->keyboardSpecialEvent(NX_KEYUP, 0, NX_KEYTYPE_BRIGHTNESS_DOWN, 0, 0, false, now);
+        IOLog("%s::%s consumer brightness down\n", getName(), name);
+    }
 }
 
 bool VoodooI2CPrecisionTouchpadHIDEventDriver::handleStart(IOService* provider) {

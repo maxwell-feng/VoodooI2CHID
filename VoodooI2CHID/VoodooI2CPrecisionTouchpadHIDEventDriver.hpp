@@ -60,9 +60,11 @@ class EXPORT VoodooI2CPrecisionTouchpadHIDEventDriver : public VoodooI2CMultitou
     IOReturn parseElements(UInt32) override;
  private:
     bool ready = false;
+    UInt8 lastConsumerBits = 0;
 
     /* Sends a report to the device to instruct it to enter Touchpad mode */
     void enterPrecisionTouchpadMode();
+    void handleConsumerReport(IOMemoryDescriptor *report, UInt32 report_id);
 };
 
 

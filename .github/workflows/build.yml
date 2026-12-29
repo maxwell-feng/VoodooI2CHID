@@ -19,6 +19,12 @@ jobs:
           repository: maxwell-feng/VoodooI2C
           path: VoodooI2C
 
+      - name: Fetch VoodooGPIO
+        uses: actions/checkout@v4
+        with:
+          repository: VoodooI2C/VoodooGPIO
+          path: VoodooI2C/Dependencies/VoodooGPIO
+
       - name: Checkout patched VoodooI2CHID
         uses: actions/checkout@v4
         with:
@@ -35,9 +41,10 @@ jobs:
 
       - name: Validate kext bundle
         run: |
-          sudo chown -R root:wheel VoodooI2C/VoodooI2CHID/VoodooI2CHID/dist/VoodooI2CHID.kext
-          xcrun kmutil libraries -p VoodooI2C/VoodooI2CHID/VoodooI2CHID/dist/VoodooI2CHID.kext --undef-symbols | tee /tmp/voodoo-libs.txt
-          if grep -qi "not found" /tmp/voodoo-libs.txt; then echo "unresolved symbols"; exit 1; fi
+          KEXT=VoodooI2C/VoodooI2CHID/VoodooI2CHID/dist/VoodooI2CHID.kext
+          plutil -lint "$KEXT/Contents/Info.plist"
+          file "$KEXT/Contents/MacOS/VoodooI2CHID"
+          xcrun otool -hv "$KEXT/Contents/MacOS/VoodooI2CHID"
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4

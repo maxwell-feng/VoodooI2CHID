@@ -8,6 +8,7 @@
 
 #include <IOKit/hid/IOHIDDevice.h>
 #include <kern/locks.h>
+#include <pexpert/pexpert.h>
 #include "VoodooI2CHIDDevice.hpp"
 #include "../../../VoodooI2C/VoodooI2C/VoodooI2CDevice/VoodooI2CDeviceNub.hpp"
 
@@ -15,6 +16,17 @@
 OSDefineMetaClassAndStructors(VoodooI2CHIDDevice, IOHIDDevice);
 
 extern volatile AbsoluteTime last_multi_touch_event;
+
+// Opt-in: evaluate the ACPI device's _PS0 method on wake. Some I2C-HID devices
+// (e.g. the ILTK0001 touchscreen's DSDT _PS3/_PS0 methods) toggle a reset or
+// power GPIO there. macOS does not evaluate these methods for such devices on
+// S3 resume, and the I2C-HID PWR_ON command alone leaves the controller
+// unresponsive. Enabled with the -vi2chid-wake-ps0 boot argument; the default
+// behavior is unchanged.
+static bool wakePS0Enabled() {
+    int val[16];
+    return PE_parse_boot_argn("-vi2chid-wake-ps0", val, sizeof(val)) != 0;
+}
 
 bool VoodooI2CHIDDevice::init(OSDictionary* properties) {
     if (!super::init(properties))
@@ -428,6 +440,11 @@ IOReturn VoodooI2CHIDDevice::setPowerState(unsigned long whichState, IOService* 
     } else {
         if (!awake) {
             awake = true;
+
+            if (wakePS0Enabled() && acpi_device) {
+                IOReturn ps0_result = acpi_device->evaluateObject("_PS0");
+                IOLog("%s::%s _PS0 on wake returned 0x%x\n", getName(), name, ps0_result);
+            }
 
             startInterrupt();
 
